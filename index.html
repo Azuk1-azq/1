@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暗号化ツール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0b0d0f;
+    --panel: #14181b;
+    --panel-2: #191e21;
+    --border: #262b2f;
+    --text: #d9d4c7;
+    --muted: #7c8288;
+    --amber: #e8a33d;
+    --teal: #4fb0a5;
+    --danger: #c96a4d;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; background: var(--bg); color: var(--text);
+    font-family: 'IBM Plex Mono', monospace; -webkit-font-smoothing: antialiased; }
+  body{ min-height:100vh; display:flex; justify-content:center; padding: 48px 20px 80px; }
+  .wrap{ width:100%; max-width: 640px; }
+
+  h1{ margin: 0 0 6px; font-size: 22px; font-weight:700; }
+  .sub{ color: var(--muted); font-size: 13px; margin: 0 0 24px; line-height:1.6; }
+
+  .tabs{ display:flex; gap:8px; margin-bottom:16px; }
+  .tab{ flex:1; padding:12px; text-align:center; border-radius:5px; border:1px solid var(--border);
+    background: var(--panel); color: var(--muted); font-family:inherit; font-size:13px; font-weight:600;
+    letter-spacing:0.04em; cursor:pointer; }
+  .tab.active-encrypt{ border-color: var(--amber); color: var(--amber); background: rgba(232,163,61,0.07); }
+  .tab.active-decrypt{ border-color: var(--teal); color: var(--teal); background: rgba(79,176,165,0.07); }
+
+  .panel{ background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 20px; margin-bottom: 16px; }
+  label{ display:block; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+
+  .seg{ display:flex; gap:6px; margin-bottom:14px; }
+  .seg button{ flex:1; padding:8px 10px; font-family:inherit; font-size:12px; border-radius:4px;
+    border:1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor:pointer; }
+  .seg button.on{ color: var(--text); border-color: var(--text); }
+
+  textarea, input[type="text"], input[type="password"]{ width:100%; background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    color: var(--text); font-family: inherit; font-size: 13px; padding: 10px 12px; outline:none;
+    transition: border-color 0.15s ease; }
+  textarea:focus, input[type="text"]:focus, input[type="password"]:focus{ border-color: var(--amber); }
+  textarea{ resize: vertical; min-height: 80px; line-height:1.5; word-break: break-all; }
+  textarea.mono-hex{ font-size:12px; min-height:60px; }
+
+  .key-row{ display:flex; gap:8px; }
+  .toggle-visibility{ background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 4px; width: 42px; cursor:pointer; font-size: 13px; }
+  .toggle-visibility:hover{ color: var(--text); border-color: var(--amber); }
+
+  .file-drop{ border: 1px dashed var(--border); border-radius: 4px; padding: 16px; text-align:center;
+    color: var(--muted); font-size:12px; cursor:pointer; }
+  .file-drop:hover{ border-color: var(--amber); color: var(--text); }
+  .file-drop input{ display:none; }
+  .file-info{ margin-top:8px; font-size:11.5px; color: var(--teal); }
+
+  .hidden{ display:none !important; }
+
+  button.action{ width:100%; padding: 13px 16px; border-radius: 4px; border: 1px solid transparent;
+    font-family: inherit; font-size: 13px; font-weight:600; letter-spacing: 0.04em; cursor:pointer;
+    transition: transform 0.08s ease, filter 0.15s ease; margin-top:6px; }
+  button.action:active{ transform: translateY(1px); }
+  .btn-encrypt{ background: var(--amber); color: #1a1204; }
+  .btn-encrypt:hover{ filter: brightness(1.1); }
+  .btn-decrypt{ background: var(--teal); color: #06201d; }
+  .btn-decrypt:hover{ filter: brightness(1.1); }
+
+  .field{ margin-bottom:16px; }
+  .field:last-child{ margin-bottom:0; }
+  .row{ display:flex; gap:8px; align-items:flex-start; }
+  .row textarea{ flex:1; }
+  .side-btns{ display:flex; flex-direction:column; gap:6px; }
+  .mini-btn{ background: var(--panel-2); border:1px solid var(--border); color: var(--muted);
+    font-family:inherit; font-size:11px; padding:8px 10px; border-radius:4px; cursor:pointer; white-space:nowrap; }
+  .mini-btn:hover{ color: var(--text); border-color: var(--text); }
+
+  .output-box{ background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 12px;
+    min-height: 44px; font-size: 13px; word-break: break-all; line-height:1.6; color: var(--text); white-space: pre-wrap; }
+  .output-box.empty{ color: var(--muted); }
+  .output-box.error{ color: var(--danger); border-color: rgba(201,106,77,0.4); }
+
+  footer{ text-align:center; color: var(--muted); font-size: 11px; margin-top: 20px; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>暗号化ツール</h1>
+  <p class="sub">パスワードでテキストやファイルを暗号化・復号します（AES-256-GCM / ブラウザ内で完結）。</p>
+
+  <div class="tabs">
+    <button class="tab" id="tabEncryptBtn" type="button">🔒 暗号化</button>
+    <button class="tab" id="tabDecryptBtn" type="button">🔓 復号</button>
+  </div>
+
+  <!-- ===================== 暗号化パネル ===================== -->
+  <div id="encryptPanel">
+    <div class="panel">
+      <label>入力データ</label>
+      <div class="seg">
+        <button id="encInputTextBtn" class="on" type="button">テキスト</button>
+        <button id="encInputFileBtn" type="button">ファイル</button>
+      </div>
+      <div id="encTextWrap" class="field">
+        <textarea id="encTextInput" placeholder="暗号化したいメッセージを入力..."></textarea>
+      </div>
+      <div id="encFileWrap" class="field hidden">
+        <div class="file-drop" id="encFileDrop">
+          クリックしてファイルを選択（またはドラッグ＆ドロップ）
+          <input type="file" id="encFileInput">
+        </div>
+        <div class="file-info" id="encFileInfo"></div>
+      </div>
+
+      <label>パスワード</label>
+      <div class="key-row">
+        <input type="password" id="encPassword" placeholder="パスワードを入力..." autocomplete="off">
+        <button class="toggle-visibility" id="toggleEncPw" type="button">◎</button>
+      </div>
+
+      <button class="action btn-encrypt" id="btnEncrypt" type="button">🔒 暗号化する</button>
+    </div>
+
+    <div class="panel hidden" id="encResultPanel">
+      <label>暗号化データ</label>
+      <div class="row">
+        <textarea id="encOut" class="mono-hex" readonly></textarea>
+        <div class="side-btns">
+          <button class="mini-btn" id="copyEncBtn" type="button">コピー</button>
+          <button class="mini-btn" id="downloadEncBtn" type="button">DL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 復号パネル ===================== -->
+  <div id="decryptPanel" class="hidden">
+    <div class="panel">
+      <div class="field">
+        <label>暗号化データ</label>
+        <textarea id="decInput" class="mono-hex" placeholder="暗号化データを貼り付け..."></textarea>
+        <div class="file-drop" id="decFileDrop" style="margin-top:8px;">
+          または暗号化ファイルを選択
+          <input type="file" id="decFileInput">
+        </div>
+      </div>
+
+      <label>パスワード</label>
+      <div class="key-row">
+        <input type="password" id="decPassword" placeholder="パスワードを入力...">
+        <button class="toggle-visibility" id="toggleDecPw" type="button">◎</button>
+      </div>
+
+      <button class="action btn-decrypt" id="btnDecrypt" type="button">🔓 復号する</button>
+    </div>
+
+    <div class="panel hidden" id="decResultPanel">
+      <label>復号結果</label>
+      <div class="output-box" id="decOutputBox"></div>
+      <button class="mini-btn" id="downloadDecBtn" type="button" style="margin-top:10px;">ファイルとしてダウンロード</button>
+    </div>
+  </div>
+
+  <footer>すべての処理はこの画面内（ブラウザ内）だけで行われ、どこにも送信されません。</footer>
+</div>
+
+<script>
+(function(){
+  function toHex(bytes){
+    let s = "";
+    for (let i=0;i<bytes.length;i++) s += bytes[i].toString(16).padStart(2,'0');
+    return s;
+  }
+  function fromHex(hex){
+    const clean = hex.replace(/\s+/g,'');
+    if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(clean)){
+      throw new Error("データの形式が正しくありません。");
+    }
+    const bytes = new Uint8Array(clean.length/2);
+    for (let i=0;i<bytes.length;i++) bytes[i] = parseInt(clean.substr(i*2,2),16);
+    return bytes;
+  }
+  function downloadBlob(bytes, filename, mime){
+    const blob = new Blob([bytes], {type: mime || 'application/octet-stream'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  }
+  async function copyText(text, btn){
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+    }
+    const orig = btn.textContent;
+    btn.textContent = "コピー済み";
+    setTimeout(()=>{ btn.textContent = orig; }, 1200);
+  }
+  function readFileAsBytes(file){
+    return new Promise((resolve, reject)=>{
+      const r = new FileReader();
+      r.onload = ()=> resolve(new Uint8Array(r.result));
+      r.onerror = ()=> reject(new Error("ファイルの読み込みに失敗しました。"));
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  const PBKDF2_ITERATIONS = 250000;
+
+  async function deriveKey(password, saltBytes, usages){
+    const keyMaterial = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), {name:'PBKDF2'}, false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name:'PBKDF2', salt: saltBytes, iterations: PBKDF2_ITERATIONS, hash:'SHA-256' },
+      keyMaterial,
+      { name:'AES-GCM', length:256 },
+      false,
+      usages
+    );
+  }
+
+  async function encryptData(dataBytes, password){
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(password, salt, ['encrypt']);
+    const ctBuf = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, dataBytes);
+    const ct = new Uint8Array(ctBuf);
+    const out = new Uint8Array(16 + 12 + ct.length);
+    out.set(salt,0); out.set(iv,16); out.set(ct,28);
+    return out;
+  }
+
+  async function decryptData(containerBytes, password){
+    if (containerBytes.length < 29) throw new Error("データが短すぎます。");
+    const salt = containerBytes.slice(0,16);
+    const iv = containerBytes.slice(16,28);
+    const ct = containerBytes.slice(28);
+    const key = await deriveKey(password, salt, ['decrypt']);
+    try{
+      const ptBuf = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct);
+      return new Uint8Array(ptBuf);
+    }catch(e){
+      throw new Error("復号できませんでした。パスワードが違うか、データが壊れています。");
+    }
+  }
+
+  // ---------- タブ切り替え ----------
+  const tabEncryptBtn = document.getElementById('tabEncryptBtn');
+  const tabDecryptBtn = document.getElementById('tabDecryptBtn');
+  const encryptPanel = document.getElementById('encryptPanel');
+  const decryptPanel = document.getElementById('decryptPanel');
+  function showTab(mode){
+    if (mode === 'encrypt'){
+      encryptPanel.classList.remove('hidden'); decryptPanel.classList.add('hidden');
+      tabEncryptBtn.classList.add('active-encrypt'); tabDecryptBtn.classList.remove('active-decrypt');
+    } else {
+      decryptPanel.classList.remove('hidden'); encryptPanel.classList.add('hidden');
+      tabDecryptBtn.classList.add('active-decrypt'); tabEncryptBtn.classList.remove('active-encrypt');
+    }
+  }
+  tabEncryptBtn.addEventListener('click', ()=> showTab('encrypt'));
+  tabDecryptBtn.addEventListener('click', ()=> showTab('decrypt'));
+  showTab('encrypt');
+
+  // ---------- 暗号化: 入力データ方式 ----------
+  const encInputTextBtn = document.getElementById('encInputTextBtn');
+  const encInputFileBtn = document.getElementById('encInputFileBtn');
+  const encTextWrap = document.getElementById('encTextWrap');
+  const encFileWrap = document.getElementById('encFileWrap');
+  let encInputMode = 'text';
+  encInputTextBtn.addEventListener('click', ()=>{
+    encInputMode = 'text'; encInputTextBtn.classList.add('on'); encInputFileBtn.classList.remove('on');
+    encTextWrap.classList.remove('hidden'); encFileWrap.classList.add('hidden');
+  });
+  encInputFileBtn.addEventListener('click', ()=>{
+    encInputMode = 'file'; encInputFileBtn.classList.add('on'); encInputTextBtn.classList.remove('on');
+    encFileWrap.classList.remove('hidden'); encTextWrap.classList.add('hidden');
+  });
+  let encSelectedFile = null;
+  const encFileDrop = document.getElementById('encFileDrop');
+  const encFileInput = document.getElementById('encFileInput');
+  const encFileInfo = document.getElementById('encFileInfo');
+  encFileDrop.addEventListener('click', ()=> encFileInput.click());
+  encFileInput.addEventListener('change', ()=>{
+    encSelectedFile = encFileInput.files[0] || null;
+    encFileInfo.textContent = encSelectedFile ? `選択中: ${encSelectedFile.name}（${encSelectedFile.size.toLocaleString()} バイト）` : "";
+  });
+  encFileDrop.addEventListener('dragover', e=>{ e.preventDefault(); encFileDrop.style.borderColor = 'var(--amber)'; });
+  encFileDrop.addEventListener('dragleave', ()=>{ encFileDrop.style.borderColor = ''; });
+  encFileDrop.addEventListener('drop', e=>{
+    e.preventDefault(); encFileDrop.style.borderColor = '';
+    if (e.dataTransfer.files[0]){
+      encSelectedFile = e.dataTransfer.files[0];
+      encFileInfo.textContent = `選択中: ${encSelectedFile.name}（${encSelectedFile.size.toLocaleString()} バイト）`;
+    }
+  });
+
+  document.getElementById('toggleEncPw').addEventListener('click', function(){
+    const inp = document.getElementById('encPassword');
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    this.textContent = isPw ? '◉' : '◎';
+  });
+  document.getElementById('toggleDecPw').addEventListener('click', function(){
+    const inp = document.getElementById('decPassword');
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    this.textContent = isPw ? '◉' : '◎';
+  });
+
+  // ---------- 暗号化実行 ----------
+  const encResultPanel = document.getElementById('encResultPanel');
+  const encOut = document.getElementById('encOut');
+
+  document.getElementById('btnEncrypt').addEventListener('click', async ()=>{
+    try{
+      let dataBytes;
+      if (encInputMode === 'text'){
+        const text = document.getElementById('encTextInput').value;
+        if (!text){ alert("暗号化するメッセージを入力してください。"); return; }
+        dataBytes = new TextEncoder().encode(text);
+      } else {
+        if (!encSelectedFile){ alert("ファイルを選択してください。"); return; }
+        dataBytes = await readFileAsBytes(encSelectedFile);
+      }
+      const password = document.getElementById('encPassword').value;
+      if (!password){ alert("パスワードを入力してください。"); return; }
+
+      const container = await encryptData(dataBytes, password);
+      encOut.value = toHex(container);
+      encResultPanel.classList.remove('hidden');
+      encResultPanel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }catch(e){
+      alert(e.message);
+    }
+  });
+
+  document.getElementById('copyEncBtn').addEventListener('click', function(){ copyText(encOut.value, this); });
+  document.getElementById('downloadEncBtn').addEventListener('click', ()=>{
+    downloadBlob(fromHex(encOut.value), 'encrypted.bin', 'application/octet-stream');
+  });
+
+  // ---------- 復号 ----------
+  const decInput = document.getElementById('decInput');
+  document.getElementById('decFileDrop').addEventListener('click', ()=> document.getElementById('decFileInput').click());
+  document.getElementById('decFileInput').addEventListener('change', async (e)=>{
+    const f = e.target.files[0]; if (!f) return;
+    const bytes = await readFileAsBytes(f);
+    decInput.value = toHex(bytes);
+  });
+
+  let lastDecryptedBytes = null;
+
+  document.getElementById('btnDecrypt').addEventListener('click', async ()=>{
+    const decResultPanel = document.getElementById('decResultPanel');
+    const decOutputBox = document.getElementById('decOutputBox');
+    try{
+      const hex = decInput.value.trim();
+      if (!hex){ alert("暗号化データを入力してください。"); return; }
+      const password = document.getElementById('decPassword').value;
+      if (!password){ alert("パスワードを入力してください。"); return; }
+
+      const containerBytes = fromHex(hex);
+      const plain = await decryptData(containerBytes, password);
+      lastDecryptedBytes = plain;
+
+      decOutputBox.classList.remove('empty','error');
+      try{
+        const text = new TextDecoder('utf-8', { fatal:true }).decode(plain);
+        decOutputBox.textContent = text;
+      }catch(e){
+        decOutputBox.textContent = `[バイナリデータです（${plain.length} バイト）。下のボタンからダウンロードしてください。]`;
+      }
+      decResultPanel.classList.remove('hidden');
+      decResultPanel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }catch(e){
+      decOutputBox.classList.remove('empty'); decOutputBox.classList.add('error');
+      decOutputBox.textContent = "エラー: " + e.message;
+      decResultPanel.classList.remove('hidden');
+    }
+  });
+
+  document.getElementById('downloadDecBtn').addEventListener('click', ()=>{
+    if (!lastDecryptedBytes) return;
+    downloadBlob(lastDecryptedBytes, 'decrypted_output.bin', 'application/octet-stream');
+  });
+})();
+</script>
+</body>
+</html>
